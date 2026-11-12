@@ -1,6 +1,5 @@
 https://unpkg.com/unblocking@1.0.6/index.html
 https://storage.googleapis.com/instructure/index.html
-https://s3.amazonaws.com/onelastlink/index.html
 https://storage.googleapis.com/grammarly/index.html
 https://s3.amazonaws.com/lsrelay-a/index.html
 https://lsrelay-a.s3.amazonaws.com/index.html

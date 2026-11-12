@@ -111,6 +111,37 @@ node build.mjs
 
 `src/` 内のソースを編集し、ビルドを実行するだけで `public/` 以下の配布ファイルが自動生成されます。
 
+## ✦ Link Checker
+
+`link/*.txt` の URL が生きているかを検査し、切れているリンクを表示・削除できます。
+
+```bash
+npm run check          # 検査して、問題のあるリンクを1件ずつ削除するか確認
+npm run check:delete   # 問題のあるリンクをすべて削除
+```
+
+オプション例：
+
+```bash
+node check-links.mjs --only=doge,shadow          # 対象ファイルを限定
+node check-links.mjs --timeout=8000 --concurrency=12
+node check-links.mjs --dir=some/dir --yes        # 別ディレクトリを検査
+```
+
+判定は次の 4 種類です。
+
+| 判定 | 意味 |
+|---|---|
+| `OK` | 2xx / 3xx（到達可能） |
+| `DEAD` | 404 / 410 |
+| `BLOCKED` | 401 / 403 / 429（Bot 対策の可能性） |
+| `ERROR` | タイムアウト / DNS 失敗 / 5xx など |
+
+対話モードでは各リンクごとに `y`(削除) / `n`(保持) / `a`(以降すべて削除) / `q`(中止) を選択できます。
+削除時もコメント行や空行は保持されます。
+
+> 検査はサーバーからの HTTP 応答で判定します。Cloudflare などの Bot 対策で `BLOCKED` になっても、ブラウザの iframe では正常に開ける場合があります。
+
 ## ✦ Build Pipeline
 
 本番ビルドでは Terser による JavaScript の minify と、中程度の難読化、CSS のインライン化を行います。
