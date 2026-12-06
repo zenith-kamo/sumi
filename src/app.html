@@ -15,6 +15,8 @@
     --hairline: rgba(255, 255, 255, 0.1);
     --rim: rgba(255, 255, 255, 0.22);
     --glass: rgba(255, 255, 255, 0.07);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -30,14 +32,27 @@
     -webkit-tap-highlight-color: transparent;
   }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+  button:disabled { cursor: default; }
   svg { display: block; }
 
+  /* ---------- 背景(ガラスの屈折が見えるよう、ゆっくり動かす) ---------- */
   .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; }
-  .ambient i { position: absolute; border-radius: 50%; filter: blur(70px); }
+  .ambient i {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(70px);
+    animation: drift 30s ease-in-out infinite alternate;
+  }
   .ambient i:nth-child(1) { width: 52vmax; height: 52vmax; left: -16vmax; top: -18vmax; background: #3a3a46; }
-  .ambient i:nth-child(2) { width: 44vmax; height: 44vmax; right: -14vmax; top: 28vh; background: #1f2b36; }
-  .ambient i:nth-child(3) { width: 36vmax; height: 36vmax; left: 18vw; bottom: -20vmax; background: #2e2e2e; }
+  .ambient i:nth-child(2) { width: 44vmax; height: 44vmax; right: -14vmax; top: 28vh; background: #1f2b36; animation-duration: 36s; animation-delay: -9s; }
+  .ambient i:nth-child(3) { width: 36vmax; height: 36vmax; left: 18vw; bottom: -20vmax; background: #2e2e2e; animation-duration: 42s; animation-delay: -18s; }
+  @keyframes drift {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to   { transform: translate3d(7vmax, 5vmax, 0) scale(1.14); }
+  }
+  @media (prefers-reduced-motion: reduce) { .ambient i { animation: none; } }
 
+  /* ---------- Liquid Glass ---------- */
   .glass {
     position: relative;
     isolation: isolate;
@@ -65,16 +80,27 @@
     background: radial-gradient(circle at var(--lx, 50%) var(--ly, 0%), rgba(255, 255, 255, 0.2), transparent 60%);
   }
 
-  .press { transition: transform 0.2s cubic-bezier(0.3, 1.2, 0.5, 1), background 0.15s; }
-  .press:active { transform: scale(0.93); }
+  /* enablePressEffect が設定する --tx/--ty/--sx/--sy を transform に反映する */
+  .press {
+    transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(var(--sx, 1), var(--sy, 1));
+    transition: transform 0.4s cubic-bezier(0.3, 1.5, 0.5, 1);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .press.pressing { transition-duration: 0.16s; }
+  .press:disabled { opacity: 0.4; }
 
   main { height: 100%; }
   .view { display: none; height: 100%; }
   .view.active { display: flex; }
 
+  /* 起動中はiframeに重なる固定UIを隠す */
+  body[data-view="launch"] .gear,
+  body[data-view="launch"] .socials { display: none; }
+
   .gear {
     position: fixed;
-    top: 12px; right: 12px;
+    top: calc(12px + var(--safe-top)); right: 12px;
     z-index: 20;
     width: 48px; height: 48px;
     display: grid; place-items: center;
@@ -85,7 +111,7 @@
 
   .socials {
     position: fixed;
-    left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: 12px; bottom: calc(12px + var(--safe-bottom));
     z-index: 20;
     display: flex;
     gap: 8px;
@@ -100,28 +126,29 @@
   .social svg { width: 20px; height: 20px; }
   .social:focus-visible { outline: 1px solid var(--fg); outline-offset: 2px; }
 
+  /* ---------- メニュー ---------- */
   #view-menu { align-items: center; justify-content: center; padding: 24px; }
   .grid {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 28px 40px;
+    gap: 20px;
   }
   .service {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 12px;
-    width: 120px;
-    padding: 12px 8px;
-    border-radius: 24px;
+    width: 128px;
+    padding: 16px 8px 14px;
+    border-radius: 30px;
   }
   .service:focus-visible { outline: 1px solid var(--fg); outline-offset: 2px; }
   .tile {
     display: block;
     position: relative;
-    width: 96px; height: 96px;
-    border-radius: 24px;
+    width: 88px; height: 88px;
+    border-radius: 22px;
     overflow: hidden;
     box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.8);
   }
@@ -134,21 +161,63 @@
     pointer-events: none;
   }
   .service-name { font-size: 0.86rem; font-weight: 500; }
-  .service:active .tile { transform: scale(0.94); }
-  .service .tile { transition: transform 0.2s cubic-bezier(0.3, 1.2, 0.5, 1); }
 
-  #view-launch { flex-direction: column; position: relative; }
-  .back {
-    position: absolute;
-    top: 12px; left: 12px;
-    z-index: 5;
+  /* ---------- 起動画面(ツールバー + フレーム) ---------- */
+  #view-launch { flex-direction: column; }
+
+  .toolbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: calc(8px + var(--safe-top)) 12px 8px;
+  }
+  .icon-btn {
+    flex: none;
     width: 48px; height: 48px;
     display: grid; place-items: center;
     border-radius: 50%;
+    color: var(--fg);
   }
-  .back svg { width: 18px; height: 18px; }
+  .icon-btn svg { width: 18px; height: 18px; }
+  .icon-btn .spin { display: none; }
+  .icon-btn.busy svg { display: none; }
+  .icon-btn.busy .spin { display: block; }
 
-  .frame-area { position: relative; flex: 1; min-height: 0; }
+  .crumb {
+    flex: 0 1 auto;
+    min-width: 132px;
+    max-width: 420px;
+    margin: 0 auto;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 22px 0 10px;
+    border-radius: 999px;
+  }
+  .crumb-icon {
+    flex: none;
+    width: 30px; height: 30px;
+    border-radius: 9px;
+    object-fit: cover;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  }
+  .crumb-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .crumb-name { font-size: 0.86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumb-sub { font-size: 0.7rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumb-sub:empty { display: none; }
+
+  .frame-area {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin: 0 10px calc(10px + var(--safe-bottom));
+    border-radius: 22px;
+    overflow: hidden;
+    background: #000;
+    border: 1px solid var(--hairline);
+  }
   .probe-frame {
     position: absolute; inset: 0;
     width: 100%; height: 100%;
@@ -203,6 +272,79 @@
   }
   .btn.solid { background: var(--fg); color: #000; }
 
+  /* ---------- 右下の「表示中のURL」アラート ---------- */
+  .urlalert {
+    position: fixed;
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(20px + var(--safe-bottom));
+    z-index: 40;
+    display: grid;
+    justify-items: end;
+    align-items: end;
+    pointer-events: none;
+  }
+  .urlalert > * { grid-area: 1 / 1; pointer-events: auto; }
+
+  /* transform はpress用に空けておき、出入りは個別プロパティで行う */
+  .slide {
+    opacity: 0;
+    visibility: hidden;
+    translate: 0 10px;
+    scale: 0.96;
+    transition:
+      opacity 0.25s ease,
+      translate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+      scale 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s linear 0.35s;
+  }
+  .slide.show {
+    opacity: 1;
+    visibility: visible;
+    translate: 0 0;
+    scale: 1;
+    transition-delay: 0s;
+  }
+
+  .urlcard {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: min(calc(100vw - 24px), 380px);
+    padding: 12px 8px 12px 18px;
+    border-radius: 26px;
+  }
+  .url-body { flex: 1; min-width: 0; }
+  .url-label { display: flex; align-items: center; gap: 8px; font-size: 0.7rem; color: var(--muted); }
+  .url-dot { width: 7px; height: 7px; border-radius: 50%; background: #5ee08a; box-shadow: 0 0 8px #5ee08a; }
+  .url-value {
+    margin-top: 5px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.76rem;
+    line-height: 1.5;
+    word-break: break-all;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .mini-btn {
+    flex: none;
+    width: 40px; height: 40px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    color: var(--muted);
+  }
+  .mini-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--fg); }
+  .mini-btn svg { width: 16px; height: 16px; }
+  .urlfab {
+    width: 48px; height: 48px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    color: var(--fg);
+  }
+  .urlfab svg { width: 19px; height: 19px; }
+
+  /* ---------- 設定シート ---------- */
   .overlay {
     position: fixed; inset: 0;
     z-index: 50;
@@ -214,24 +356,26 @@
   }
   .overlay.open { opacity: 1; pointer-events: auto; }
   .sheet {
+    display: flex;
+    flex-direction: column;
     width: min(460px, 100%);
     max-height: 86dvh;
-    overflow-y: auto;
-    padding: 18px 20px 28px;
-    background: rgba(16, 16, 18, 0.94);
-    border: 1px solid var(--hairline);
+    overflow: hidden;
+    padding: 18px 0 0;
+    background: rgba(18, 18, 22, 0.72);
     border-bottom: 0;
     border-radius: 28px 28px 0 0;
     transform: translateY(16px);
     transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .overlay.open .sheet { transform: none; }
+  .sheet-scroll { overflow-y: auto; padding: 0 20px calc(28px + var(--safe-bottom)); overscroll-behavior: contain; }
   @media (min-width: 640px) {
     .overlay { align-items: center; padding: 24px; }
-    .sheet { border-radius: 28px; border-bottom: 1px solid var(--hairline); }
+    .sheet { border-radius: 28px; border-bottom: 1px solid var(--rim); padding-bottom: 0; }
   }
 
-  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding: 0 20px; }
   .sheet-head h2 { font-size: 1rem; font-weight: 600; }
   .close { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; margin-right: -10px; }
   .close svg { width: 16px; height: 16px; }
@@ -261,26 +405,30 @@
   .field:focus { outline: 1px solid var(--fg); outline-offset: 2px; }
   .upload { width: 100%; margin-top: 12px; }
 
+  /* createToggleSwitch が付ける .on / .down に対応するスイッチ */
   .toggle {
     position: relative;
     flex: none;
-    width: 56px; height: 34px;
+    width: 58px; height: 36px;
     border-radius: 99px;
     background: rgba(255, 255, 255, 0.14);
-    border: 1px solid var(--hairline);
     transition: background 0.25s ease;
+    touch-action: none;
   }
-  .toggle::before { content: ""; position: absolute; inset: -8px -6px; }
-  .toggle[aria-checked="true"] { background: var(--fg); }
+  .toggle::after { content: ""; position: absolute; inset: -8px -6px; }
+  .toggle.on { background: rgba(255, 255, 255, 0.88); }
   .toggle .knob {
     position: absolute;
     top: 3px; left: 3px;
     width: 28px; height: 28px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.9);
-    transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.3, 1), background 0.25s ease;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.4, 1), width 0.25s ease, background 0.25s ease;
   }
-  .toggle[aria-checked="true"] .knob { transform: translateX(22px); background: #0a0a0a; }
+  .toggle.on .knob { transform: translateX(22px); background: #0a0a0a; box-shadow: none; }
+  .toggle.down .knob { width: 36px; }
+  .toggle.on.down .knob { transform: translateX(14px); }
   .toggle:focus-visible { outline: 1px solid var(--fg); outline-offset: 3px; }
 
   .list {
@@ -325,22 +473,21 @@
   .opt[aria-checked="true"] { color: var(--fg); }
   .opt[aria-checked="true"] .check { opacity: 1; transform: none; }
 
+  /* ---------- トースト ---------- */
   .toasts {
     position: fixed;
-    left: 50%; bottom: 24px;
+    left: 50%; bottom: calc(24px + var(--safe-bottom));
     transform: translateX(-50%);
     display: flex; flex-direction: column; align-items: center; gap: 8px;
     z-index: 100;
     pointer-events: none;
   }
+  /* URLアラートと重ならないよう、起動画面では少し上に出す */
+  body[data-view="launch"] .toasts { bottom: calc(96px + var(--safe-bottom)); }
   .toast {
-    padding: 10px 16px;
+    padding: 10px 18px;
     border-radius: 999px;
-    background: rgba(28, 28, 30, 0.72);
-    border: 1px solid var(--rim);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.7);
+    background: rgba(28, 28, 30, 0.5);
     font-size: 0.82rem;
     max-width: min(90vw, 420px);
     animation: toastIn 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -350,7 +497,7 @@
   @keyframes toastOut { to { opacity: 0; transform: translateY(6px); } }
 </style>
 </head>
-<body>
+<body data-view="menu">
   <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
 
   <button class="gear glass press" id="btn-settings" aria-label="設定を開く" title="設定">
@@ -379,11 +526,26 @@
     </section>
 
     <section class="view" id="view-launch" aria-label="サービス起動">
-      <button class="back glass press" id="btn-back" aria-label="メニューに戻る" title="メニューに戻る">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M15 18l-6-6 6-6"/>
-        </svg>
-      </button>
+      <header class="toolbar">
+        <button class="icon-btn glass press" id="btn-back" aria-label="メニューに戻る" title="メニューに戻る">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
+        </button>
+        <div class="crumb glass" aria-live="polite">
+          <img class="crumb-icon" id="launch-icon" alt="" draggable="false" />
+          <div class="crumb-text">
+            <span class="crumb-name" id="launch-title"></span>
+            <span class="crumb-sub" id="launch-sub"></span>
+          </div>
+        </div>
+        <button class="icon-btn glass press" id="btn-next" aria-label="別のURLで開く" title="別のURLで開く" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M13 6l6 6-6 6"/>
+          </svg>
+          <span class="spin"></span>
+        </button>
+      </header>
       <div class="frame-area" id="frame-area">
         <div class="status" id="launch-status">
           <div class="pill glass" id="status-pill">
@@ -402,8 +564,30 @@
     </section>
   </main>
 
+  <div class="urlalert" aria-live="polite">
+    <div class="urlcard glass slide" id="url-card" role="status">
+      <div class="url-body">
+        <div class="url-label"><span class="url-dot"></span><span>表示中のURL</span><span id="url-count"></span></div>
+        <div class="url-value" id="url-value"></div>
+      </div>
+      <button class="mini-btn press" id="url-copy" aria-label="URLをコピー" title="コピー">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/>
+        </svg>
+      </button>
+      <button class="mini-btn press" id="url-close" aria-label="閉じる" title="閉じる">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <button class="urlfab glass press slide" id="url-fab" aria-label="表示中のURLを見る" title="表示中のURL">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>
+      </svg>
+    </button>
+  </div>
+
   <div class="overlay" id="settings" role="dialog" aria-modal="true" aria-label="設定">
-    <div class="sheet">
+    <div class="sheet glass">
       <div class="sheet-head">
         <h2>設定</h2>
         <button class="close press" id="btn-close-settings" aria-label="設定を閉じる">
@@ -412,11 +596,11 @@
           </svg>
         </button>
       </div>
-
+      <div class="sheet-scroll">
       <div class="group">
         <div class="row">
           <span class="label" id="cloak-label">about:blank クローキング</span>
-          <button class="toggle" id="toggle-cloak" role="switch" aria-checked="false" aria-labelledby="cloak-label">
+          <button class="toggle glass" id="toggle-cloak" role="switch" aria-checked="false" aria-labelledby="cloak-label">
             <span class="knob"></span>
           </button>
         </div>
@@ -442,6 +626,7 @@
       <div class="group">
         <div class="group-title">URLリストの取得先</div>
         <div class="list" id="source-list" role="radiogroup" aria-label="URLリストの取得先"></div>
+      </div>
       </div>
     </div>
   </div>
@@ -489,8 +674,8 @@ const APPEARANCE_PRESETS = [
 const REPO = 'zenith-kamo/sumi';
 const BRANCH = 'main';
 const LIST_DIR = 'link';
-const PROBE_TIMEOUT_MS = 12000;
-const PROBE_CONCURRENCY = 10;
+const PROBE_TIMEOUT_MS = 20000;
+const PROBE_CONCURRENCY = 6;
 
 const URL_PROVIDERS = {
   github:     { label: 'GitHub Raw',       listUrl: (service) => `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/${LIST_DIR}/${service.id}.txt` },
@@ -537,20 +722,47 @@ function currentSource() {
   return SOURCES.find((source) => source.id === settings.source) || SOURCES[0];
 }
 
+/** Liquid Glass の適用・解除をまとめて扱う(動的に作る要素はフィルタを破棄しないとリークする) */
+const Glass = {
+  handles: new WeakMap(),
+  apply(element, options) {
+    if (this.handles.has(element)) return;
+    this.handles.set(element, LiquidGlass.applyGlassEffect(element, options));
+  },
+  release(element) {
+    const handle = this.handles.get(element);
+    if (!handle) return;
+    handle.destroy();
+    this.handles.delete(element);
+  },
+  press(element) {
+    let options = { pressScale: 1.14, holdScale: 1.22 };
+    if (element.classList.contains('service')) options = { pressScale: 1.05, holdScale: 1.09 };
+    else if (element.classList.contains('btn')) options = { pressScale: 1.07, holdScale: 1.12 };
+    else if (element.classList.contains('mini-btn')) options = { pressScale: 1.1, holdScale: 1.16 };
+    LiquidGlass.enablePressEffect(element, options);
+  },
+};
+
 const UI = {
   views: { menu: $('#view-menu'), launch: $('#view-launch') },
   showView(name) {
     for (const view of Object.values(this.views)) view.classList.remove('active');
     this.views[name].classList.add('active');
+    document.body.dataset.view = name;
   },
   toast(message) {
     const el = document.createElement('div');
-    el.className = 'toast';
+    el.className = 'toast glass';
     el.textContent = message;
     $('#toast-wrap').appendChild(el);
+    Glass.apply(el);
     setTimeout(() => {
       el.classList.add('out');
-      el.addEventListener('animationend', () => el.remove(), { once: true });
+      el.addEventListener('animationend', () => {
+        Glass.release(el);
+        el.remove();
+      }, { once: true });
     }, 2600);
   },
 };
@@ -559,7 +771,7 @@ function buildMenu() {
   const grid = $('#service-grid');
   for (const service of SERVICES) {
     const button = document.createElement('button');
-    button.className = 'service';
+    button.className = 'service glass press';
     button.innerHTML = '<span class="tile"><img alt="" draggable="false" /></span><span class="service-name"></span>';
     const image = button.querySelector('img');
     image.src = service.icon;
@@ -584,12 +796,31 @@ const Sources = {
     return text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
   },
 
+  /** スキームの無い行を https:// 扱いにし、不正な行・重複・http(s)以外を除く */
+  normalizeUrls(lines) {
+    const seen = new Set();
+    const result = [];
+    for (const line of lines) {
+      let value = line.trim();
+      if (!value) continue;
+      if (value.startsWith('//')) value = 'https:' + value;
+      else if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) value = 'https://' + value;
+      let url;
+      try { url = new URL(value); } catch { continue; }
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
+      if (seen.has(url.href)) continue;
+      seen.add(url.href);
+      result.push(url.href);
+    }
+    return result;
+  },
+
   async fetchList(service) {
     let lastError = null;
     for (const providerId of currentSource().providers) {
       const provider = URL_PROVIDERS[providerId];
       try {
-        const list = this.parseList(await this.fetchText(provider.listUrl(service)));
+        const list = this.normalizeUrls(this.parseList(await this.fetchText(provider.listUrl(service))));
         if (list.length > 0) return list;
         lastError = new Error(`${provider.label}: リストが空です`);
       } catch (error) {
@@ -833,11 +1064,78 @@ const IconList = {
   },
 };
 
+const UrlAlert = {
+  card: null,
+  fab: null,
+  url: '',
+  timer: 0,
+
+  init() {
+    this.card = $('#url-card');
+    this.fab = $('#url-fab');
+    $('#url-close').addEventListener('click', () => this.collapse());
+    $('#url-copy').addEventListener('click', () => this.copy());
+    this.fab.addEventListener('click', () => this.expand());
+    this.card.addEventListener('pointerenter', () => clearTimeout(this.timer));
+    this.card.addEventListener('pointerleave', () => this.schedule());
+  },
+
+  show(url, position, total) {
+    this.url = url;
+    $('#url-value').textContent = url;
+    $('#url-value').title = url;
+    $('#url-count').textContent = '· ' + position + ' / ' + total;
+    this.expand();
+  },
+
+  expand() {
+    if (!this.url) return;
+    this.card.classList.add('show');
+    this.fab.classList.remove('show');
+    this.schedule();
+  },
+
+  collapse() {
+    clearTimeout(this.timer);
+    this.card.classList.remove('show');
+    if (this.url) this.fab.classList.add('show');
+  },
+
+  hide() {
+    clearTimeout(this.timer);
+    this.url = '';
+    this.card.classList.remove('show');
+    this.fab.classList.remove('show');
+  },
+
+  schedule() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.collapse(), UrlAlert.AUTO_COLLAPSE_MS);
+  },
+
+  copy() {
+    if (!this.url) return;
+    const done = () => UI.toast('URLをコピーしました');
+    const failed = () => UI.toast('コピーできませんでした');
+    try {
+      navigator.clipboard.writeText(this.url).then(done, failed);
+    } catch {
+      failed();
+    }
+  },
+};
+UrlAlert.AUTO_COLLAPSE_MS = 9000;
+
 const Launcher = {
   current: null,
   busy: false,
+  switching: false,
   sessionId: 0,
   controller: null,
+  urls: [],
+  tried: new Set(),
+  frame: null,
+  fetchHealthy: true,
   elements: {
     status: $('#launch-status'),
     pill: $('#status-pill'),
@@ -845,6 +1143,33 @@ const Launcher = {
     error: $('#error-box'),
     errorMessage: $('#error-message'),
     area: $('#frame-area'),
+    title: $('#launch-title'),
+    sub: $('#launch-sub'),
+    icon: $('#launch-icon'),
+    next: $('#btn-next'),
+  },
+
+  /** 到達確認用の fetch がこの環境で使えるか(同一オリジンへのfetchで確認する) */
+  async checkFetch() {
+    try {
+      await fetch(document.baseURI, { method: 'HEAD', cache: 'no-store' });
+      this.fetchHealthy = true;
+    } catch {
+      this.fetchHealthy = false;
+    }
+  },
+
+  setHeader(service) {
+    this.elements.title.textContent = service.name;
+    this.elements.sub.textContent = '';
+    this.elements.icon.hidden = false;
+    this.elements.icon.onerror = () => { this.elements.icon.hidden = true; };
+    this.elements.icon.src = service.icon;
+  },
+
+  updateNext() {
+    this.elements.next.disabled = !this.frame || this.switching;
+    this.elements.next.classList.toggle('busy', this.switching);
   },
 
   showStatus(text) {
@@ -856,19 +1181,25 @@ const Launcher = {
 
   showError(message) {
     this.busy = false;
+    this.elements.status.hidden = false;
     this.elements.pill.hidden = true;
     this.elements.error.hidden = false;
     this.elements.errorMessage.textContent = message;
+    this.elements.sub.textContent = '';
+    UrlAlert.hide();
+    this.updateNext();
   },
 
   clearFrames() {
     this.elements.area.querySelectorAll('iframe').forEach((frame) => frame.remove());
+    this.frame = null;
   },
 
   async launch(service) {
     if (this.busy) return;
     this.current = service;
     this.busy = true;
+    this.switching = false;
     const session = ++this.sessionId;
 
     if (this.controller) this.controller.abort();
@@ -876,12 +1207,17 @@ const Launcher = {
     this.controller = controller;
 
     this.clearFrames();
+    UrlAlert.hide();
+    this.urls = [];
+    this.tried = new Set();
+    this.setHeader(service);
     UI.showView('launch');
     this.showStatus(service.name + ' を準備しています');
+    this.updateNext();
 
     let urls;
     try {
-      urls = await Sources.fetchList(service);
+      [urls] = await Promise.all([Sources.fetchList(service), this.checkFetch()]);
     } catch (error) {
       if (session === this.sessionId) {
         this.showError('URLリストの取得に失敗しました。ネットワーク接続を確認するか、取得先を変更してください。(' + error.message + ')');
@@ -890,10 +1226,18 @@ const Launcher = {
     }
 
     if (session !== this.sessionId) return;
+    this.urls = urls;
 
-    let frame;
+    let result;
     try {
-      frame = await this.probeFirstAvailable(urls, controller.signal);
+      result = await this.probeFirstAvailable(
+        urls.map((url, index) => ({ url, index })),
+        controller.signal,
+        (position) => {
+          if (session === this.sessionId) this.showStatus('接続中… ' + position + ' / ' + urls.length);
+        },
+        (url) => this.tried.add(url),
+      );
     } catch {
       if (session === this.sessionId) {
         this.showError('すべてのURLの読み込みに失敗しました。リストのURLが利用不可になっている可能性があります。');
@@ -901,79 +1245,144 @@ const Launcher = {
       return;
     }
 
-    // 最初に読み込めたフレーム以外は破棄する
-    controller.abort();
     if (session !== this.sessionId) {
-      frame.remove();
+      result.frame.remove();
       return;
     }
+    this.present(result);
+  },
+
+  /** 読み込めたフレームを表示し、右下に表示中のURLを知らせる */
+  present({ frame, url, index }) {
     this.elements.area.querySelectorAll('iframe').forEach((other) => { if (other !== frame) other.remove(); });
+    this.frame = frame;
+    this.tried.add(url);
     frame.classList.add('active');
     this.elements.status.hidden = true;
     this.busy = false;
+    this.switching = false;
+    this.elements.sub.textContent = (index + 1) + ' / ' + this.urls.length;
+    this.updateNext();
+    UrlAlert.show(url, index + 1, this.urls.length);
+  },
+
+  /** 今のURLが真っ白・ブロック画面などで使えない時に、まだ試していない別のURLへ切り替える */
+  async next() {
+    if (this.busy || this.switching || !this.frame) return;
+    const remaining = this.urls
+      .map((url, index) => ({ url, index }))
+      .filter((candidate) => !this.tried.has(candidate.url));
+    if (remaining.length === 0) {
+      UI.toast('ほかに試せるURLがありません');
+      return;
+    }
+
+    const session = this.sessionId;
+    this.switching = true;
+    this.updateNext();
+    const idleSub = this.elements.sub.textContent;
+
+    try {
+      const result = await this.probeFirstAvailable(
+        remaining,
+        this.controller.signal,
+        (position) => {
+          if (session === this.sessionId) this.elements.sub.textContent = '接続中… ' + position + ' / ' + this.urls.length;
+        },
+        (url) => this.tried.add(url),
+      );
+      if (session !== this.sessionId) {
+        result.frame.remove();
+        return;
+      }
+      this.present(result);
+    } catch {
+      if (session === this.sessionId) {
+        this.elements.sub.textContent = idleSub;
+        UI.toast('ほかのURLは読み込めませんでした');
+      }
+    } finally {
+      if (session === this.sessionId) {
+        this.switching = false;
+        this.updateNext();
+      }
+    }
   },
 
   /**
-   * URLを最大 PROBE_CONCURRENCY 件まで同時に読み込み、
-   * 最初に load できたフレームを返す。失敗した分は次のURLで補充する。
+   * URLを最大 PROBE_CONCURRENCY 件まで同時に読み込み、最初に使えそうなフレームを返す。
+   * 失敗した分は次のURLで補充する。
    */
-  probeFirstAvailable(urls, signal) {
+  probeFirstAvailable(candidates, signal, onProgress, onDead) {
     return new Promise((resolve, reject) => {
+      if (signal.aborted) { reject(new Error('aborted')); return; }
+
+      const local = new AbortController();
       let nextIndex = 0;
       let active = 0;
-      let settled = false;
+      let done = false;
 
-      const fail = () => {
-        if (settled) return;
-        settled = true;
-        reject(new Error('all probes failed'));
+      const finish = (result) => {
+        if (done) return;
+        done = true;
+        signal.removeEventListener('abort', onParentAbort);
+        local.abort();
+        if (result) resolve(result);
+        else reject(new Error('all probes failed'));
       };
+      const onParentAbort = () => finish(null);
+      signal.addEventListener('abort', onParentAbort, { once: true });
 
       const startNext = () => {
-        if (settled) return;
-        if (signal.aborted) { fail(); return; }
-        if (nextIndex >= urls.length) {
-          if (active === 0) fail();
+        if (done) return;
+        if (nextIndex >= candidates.length) {
+          if (active === 0) finish(null);
           return;
         }
 
-        const index = nextIndex++;
+        const candidate = candidates[nextIndex++];
         active++;
-        this.showStatus('接続中… ' + (index + 1) + ' / ' + urls.length);
+        if (onProgress) onProgress(candidate.index + 1);
 
-        this.probeIframe(urls[index], signal).then(
+        this.probeIframe(candidate.url, local.signal).then(
           (frame) => {
             active--;
-            if (settled) { frame.remove(); return; }
-            settled = true;
-            resolve(frame);
+            if (done) { frame.remove(); return; }
+            finish({ frame, url: candidate.url, index: candidate.index });
           },
           () => {
             active--;
+            if (done) return; // 他のURLが決まったことによる中断は「失敗」として記録しない
+            if (onDead) onDead(candidate.url);
             startNext();
           },
         );
       };
 
-      if (urls.length === 0) { fail(); return; }
-      const initialCount = Math.min(PROBE_CONCURRENCY, urls.length);
+      if (candidates.length === 0) { finish(null); return; }
+      const initialCount = Math.min(PROBE_CONCURRENCY, candidates.length);
       for (let i = 0; i < initialCount; i++) startNext();
     });
   },
 
+  /**
+   * iframe の load と、fetch(no-cors) による到達確認の「両方」が成功したURLだけを採用する。
+   * 接続拒否・DNS失敗のURLは、ブラウザのエラーページで load が先に発火してしまうため、
+   * load だけで成功扱いにすると、そのエラー画面を表示してしまう(= どのURLも表示されない)。
+   * fetch 自体がこの環境で使えない場合は、従来どおり load だけで判定する。
+   */
   probeIframe(url, signal) {
     return new Promise((resolve, reject) => {
-      if (signal && signal.aborted) {
-        reject(new Error('aborted'));
-        return;
-      }
+      if (signal.aborted) { reject(new Error('aborted')); return; }
 
       const frame = document.createElement('iframe');
       frame.className = 'probe-frame';
-      frame.src = url;
       frame.allow = 'fullscreen; clipboard-read; clipboard-write';
 
+      const reach = new AbortController();
       let settled = false;
+      let loaded = false;
+      let reachable = !this.fetchHealthy;
       let loadTimer = 0;
 
       const settle = (ok) => {
@@ -982,26 +1391,35 @@ const Launcher = {
         clearTimeout(loadTimer);
         clearTimeout(timer);
         frame.removeEventListener('load', onLoad);
-        frame.removeEventListener('error', onError);
-        if (signal) signal.removeEventListener('abort', onAbort);
+        signal.removeEventListener('abort', onAbort);
         if (ok) {
           resolve(frame);
         } else {
+          reach.abort();
           frame.remove();
           reject(new Error('load failed: ' + url));
         }
       };
-      const onLoad = () => { loadTimer = setTimeout(() => settle(true), 350); };
-      const onError = () => settle(false);
+      const maybeDone = () => { if (loaded && reachable) settle(true); };
+      const onLoad = () => {
+        // リダイレクト等で load が複数回発火しても、最後の load から待ち直す
+        clearTimeout(loadTimer);
+        loadTimer = setTimeout(() => { loaded = true; maybeDone(); }, 350);
+      };
       const onAbort = () => settle(false);
       const timer = setTimeout(() => settle(false), PROBE_TIMEOUT_MS);
 
       frame.addEventListener('load', onLoad);
-      frame.addEventListener('error', onError);
-      if (signal) {
-        signal.addEventListener('abort', onAbort, { once: true });
-        if (signal.aborted) onAbort();
+      signal.addEventListener('abort', onAbort, { once: true });
+
+      if (this.fetchHealthy) {
+        fetch(url, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: reach.signal }).then(
+          () => { reachable = true; maybeDone(); },
+          () => settle(false),
+        );
       }
+
+      frame.src = url;
       this.elements.area.appendChild(frame);
     });
   },
@@ -1009,8 +1427,11 @@ const Launcher = {
   back() {
     this.sessionId++;
     this.busy = false;
+    this.switching = false;
     if (this.controller) this.controller.abort();
     this.clearFrames();
+    UrlAlert.hide();
+    this.updateNext();
     UI.showView('menu');
   },
 };
@@ -1032,17 +1453,22 @@ const Cloak = {
 };
 
 const cloakToggle = $('#toggle-cloak');
+let cloakSwitch = null;
+let cloakSilent = false;
 
 function setCloakUI(isOn) {
+  cloakSilent = true;
+  cloakSwitch.setIsOn(isOn);
+  cloakSilent = false;
   cloakToggle.setAttribute('aria-checked', String(isOn));
 }
 
-cloakToggle.addEventListener('click', () => {
-  const nextIsOn = cloakToggle.getAttribute('aria-checked') !== 'true';
+function onCloakChange(isOn) {
+  cloakToggle.setAttribute('aria-checked', String(isOn));
+  if (cloakSilent) return;
 
-  if (!nextIsOn) {
+  if (!isOn) {
     Store.save({ cloaking: false });
-    setCloakUI(false);
     UI.toast('次の起動から通常のタブで開きます');
     return;
   }
@@ -1055,9 +1481,8 @@ cloakToggle.addEventListener('click', () => {
   }
 
   Store.save({ cloaking: true });
-  setCloakUI(true);
   UI.toast('about:blank で開きました。次回起動時も自動で切り替わります');
-});
+}
 
 const Settings = {
   overlay: $('#settings'),
@@ -1083,12 +1508,24 @@ function init() {
   buildMenu();
   SourceList.init();
   Settings.init();
+  UrlAlert.init();
 
   $('#btn-back').addEventListener('click', () => Launcher.back());
   $('#btn-error-back').addEventListener('click', () => Launcher.back());
+  $('#btn-next').addEventListener('click', () => Launcher.next());
   $('#btn-retry').addEventListener('click', () => { if (Launcher.current) Launcher.launch(Launcher.current); });
 
-  document.querySelectorAll('.glass').forEach((element) => LiquidGlass.applyGlassEffect(element));
+  document.querySelectorAll('.glass').forEach((element) => Glass.apply(element));
+  document.querySelectorAll('.press').forEach((element) => Glass.press(element));
+
+  // ライブラリのトグル(タップ/ドラッグ対応)。キーボード操作は自前で補う
+  cloakSwitch = LiquidGlass.createToggleSwitch(cloakToggle, { isOn: settings.cloaking === true, onChange: onCloakChange });
+  cloakToggle.setAttribute('aria-checked', String(settings.cloaking === true));
+  cloakToggle.addEventListener('keydown', (event) => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    cloakSwitch.setIsOn(!cloakSwitch.isOn);
+  });
 }
 init();
 </script>

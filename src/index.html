@@ -13,25 +13,31 @@
 </head>
 
 <body>
-  <div class="info">
-    <h1>情報モラル学習サイト</h1>
-    <h2>～スマホ・タブレットやネットを上手に活用できるかな？～</h2>
-    <p>情報モラルとは、みなさんが情報社会の中で上手に生きていくために必要な考え方や態度のことです。</p>
-    <p>このサイトでは、写真やイラスト、動画を見ながら約3つの問題に挑戦することで、情報モラルについて学ぶことができます。</p>
-    <p>活用場面ごとに、いろいろな問題に挑戦することができます。それぞれ約5分〜10分で学習できます。</p>
-    <p>小学校1年生～高校3年生が対象です。推奨学年にこだわらず、学びたいものを自由に学んでみましょう。</p>
-  </div>
+  <main class="wrapper">
+    <div class="content">
+      <h1 id="host"></h1>
+      <h2>セキュリティ検証の実行</h2>
+      <p>この Web サイトは、悪意のあるボットから保護するためにセキュリティ サービスを使用しています。このページは、Web サイトがボットではないことを確認している間に表示されます。</p>
 
-  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="widget" id="orb" role="status" aria-live="polite">
+        <span class="ring"></span>
+        <span class="widget-text">確認しています…</span>
+      </div>
 
-  <div class="orb glass" id="orb">
-    <span class="ring"></span>
-  </div>
+      <div class="error" id="error-box" hidden>
+        <p id="error-msg"></p>
+        <button class="solid" id="btn-reload">再読み込み</button>
+      </div>
+    </div>
+  </main>
 
-  <div class="error glass" id="error-box" hidden>
-    <p id="error-msg"></p>
-    <button class="solid" id="btn-reload">再読み込み</button>
-  </div>
+  <script>
+    (function () {
+      var host = '';
+      try { host = new URL(document.baseURI).hostname; } catch (e) {}
+      document.getElementById('host').textContent = host || location.hostname || 'localhost';
+    })();
+  </script>
 
   <script src="liquid-glass.js"></script>
   <script src="script.js"></script>
