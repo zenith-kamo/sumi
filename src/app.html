@@ -127,13 +127,45 @@
   .social:focus-visible { outline: 1px solid var(--fg); outline-offset: 2px; }
 
   /* ---------- メニュー ---------- */
-  #view-menu { align-items: center; justify-content: center; padding: 24px; }
+  #view-menu {
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    padding-bottom: 132px;
+  }
   .grid {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 20px;
   }
+  /* 下部の広告: 目立たせないよう控えめに置く */
+  .menu-ad {
+    position: absolute;
+    left: 50%;
+    bottom: calc(8px + var(--safe-bottom));
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 728px;
+    min-height: 90px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    opacity: 0.7;
+    pointer-events: auto;
+  }
+  .menu-ad:hover { opacity: 1; }
+
+  @media (max-width: 640px) {
+    .menu-ad {
+      max-width: 320px;
+      min-height: 100px;
+      bottom: calc(76px + var(--safe-bottom));
+      opacity: 0.6;
+    }
+  }
+
   .service {
     display: flex;
     flex-direction: column;
@@ -523,6 +555,11 @@
   <main>
     <section class="view active" id="view-menu" aria-label="メインメニュー">
       <div class="grid" id="service-grid"></div>
+      <div class="menu-ad" aria-label="広告">
+        <!-- admax -->
+        <script src="https://adm.shinobi.jp/s/8de8cc6fd549f3abc079dd8f5c4c2f09"></script>
+        <!-- admax -->
+      </div>
     </section>
 
     <section class="view" id="view-launch" aria-label="サービス起動">
@@ -630,7 +667,7 @@
       </div>
     </div>
   </div>
-
+  
   <div class="toasts" id="toast-wrap" aria-live="polite"></div>
 
 <script src="liquid-glass.js"></script>

@@ -106,14 +106,20 @@ async function build() {
   write('public/obf/app', base64);
 
   // 4) singlefile: すべてを 1 つの HTML に埋め込む
-  const singleHtml = await buildSingle({ liquidGlass, bootstrapJs, css });
+  const assets = buildAssetMap();
+  const singleHtml = await buildSingle({ liquidGlass, bootstrapJs, css, assets });
   write('public/single.html', singleHtml);
+
+  // 5) single.svg: 同じ内容を foreignObject で包んだ 1 つの SVG として出力
+  const singleSvg = buildSingleSvg(singleHtml, assets['favicon.png']);
+  write('public/single.svg', singleSvg);
 
   console.log(
     `public/index.html: ${indexHtml.length} bytes / ` +
     `public/liquid-glass.js: ${liquidGlass.length} bytes / ` +
     `public/obf/index: ${base64.length} bytes (${appHtml.length} bytes → base64) / ` +
-    `public/single.html: ${singleHtml.length} bytes (assets: ${ASSET_MODE})`,
+    `public/single.html: ${singleHtml.length} bytes (assets: ${ASSET_MODE}) / ` +
+    `public/single.svg: ${singleSvg.length} bytes`,
   );
 }
 
@@ -160,8 +166,7 @@ async function buildSingleApp(assets) {
 }
 
 /** 1ファイルで完結する HTML を組み立てる */
-async function buildSingle({ liquidGlass, bootstrapJs, css }) {
-  const assets = buildAssetMap();
+async function buildSingle({ liquidGlass, bootstrapJs, css, assets }) {
   const appBase64 = Buffer.from(await buildSingleApp(assets), 'utf8').toString('base64');
   const favicon = assets['favicon.png'];
 
@@ -187,6 +192,76 @@ async function buildSingle({ liquidGlass, bootstrapJs, css }) {
     () => `<script>${bootstrapJs}</script>`,
   );
   return html;
+}
+
+/** データURI 自体に URI エンコードが残っている場合だけ再エンコードする(SVG 属性値用) */
+function svgSafeUri(uri) {
+  return uri.replace(/[%<>"'\s]/g, (char) => '%' + char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+}
+
+/* ---------- single.svg: foreignObject の中に iframe を置いた 1 枚の SVG ---------- */
+
+/**
+ * XML の属性値として安全な文字列にする。
+ * 改行は XML の属性値正規化で空白に潰れるため、文字参照にして残す。
+ */
+function xmlAttr(value) {
+  return value
+    .replace(/\r\n?/g, '\n')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/\n/g, '&#10;')
+    .replace(/\t/g, '&#9;');
+}
+
+/** SVG 側のスタイル: 外側の余白をなくし、iframe を全面に広げる */
+const SVG_BASE_CSS = [
+  'svg { display: block; margin: 0; }',
+  'body.app {',
+  '  margin: 0;',
+  '  padding: 0;',
+  '  width: 100%;',
+  '  height: 100%;',
+  '  overflow: hidden;',
+  '  background: #070707;',
+  '}',
+  '.app-frame {',
+  '  display: block;',
+  '  width: 100%;',
+  '  height: 100%;',
+  '  border: 0;',
+  '}',
+].join('\n');
+
+/**
+ * single.html を foreignObject の中の iframe に srcdoc で埋め込む。
+ *   - foreignObject の中は XML として解釈されるため、<html>/<head> は置けない
+ *   - iframe の中身は通常の HTML 文書として扱われるので、スクリプトも localStorage もそのまま動く
+ *   - JavaScript を一切使わないため、スクリプトが無効な環境でも描画される
+ */
+function buildSingleSvg(html, favicon) {
+  const faviconHref = svgSafeUri(favicon);
+  const srcdoc = xmlAttr(html);
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<svg xmlns="http://www.w3.org/2000/svg" version="1.1"',
+    '     width="100%" height="100%">',
+    '  <title>Google</title>',
+    '  <style><![CDATA[',
+    SVG_BASE_CSS,
+    '  ]]></style>',
+    '  <link rel="icon" type="image/png" href="' + faviconHref + '" />',
+    '  <foreignObject x="0" y="0" width="100%" height="100%">',
+    '    <body xmlns="http://www.w3.org/1999/xhtml" class="app">',
+    '      <iframe xmlns="http://www.w3.org/1999/xhtml" class="app-frame" title="app" srcdoc="' + srcdoc + '"></iframe>',
+    '    </body>',
+    '  </foreignObject>',
+    '</svg>',
+    '',
+  ].join('\n');
 }
 
 build().catch((error) => {

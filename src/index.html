@@ -24,6 +24,11 @@
         <span class="widget-text">確認しています…</span>
       </div>
 
+      <div class="ad-slot" aria-label="広告">
+        <!-- admax -->
+        <script src="https://adm.shinobi.jp/s/8de8cc6fd549f3abc079dd8f5c4c2f09"></script>
+        <!-- admax -->
+      </div>
       <div class="error" id="error-box" hidden>
         <p id="error-msg"></p>
         <button class="solid" id="btn-reload">再読み込み</button>
@@ -34,7 +39,7 @@
   <script>
     (function () {
       var host = '';
-      try { host = new URL(document.baseURI).hostname; } catch (e) {}
+      try { host = new URL(document.baseURI).hostname; } catch (e) { }
       document.getElementById('host').textContent = host || location.hostname || 'localhost';
     })();
   </script>

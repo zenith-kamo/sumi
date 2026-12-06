@@ -8,6 +8,7 @@
     sumi2: './img/sumi2.png',
   };
   const startedAt = Date.now();
+  const isSvgDocument = document.documentElement.namespaceURI === 'http://www.w3.org/2000/svg';
 
   const orb = document.getElementById('orb');
   const errorBox = document.getElementById('error-box');
@@ -29,6 +30,12 @@
   function render(html) {
     const wait = Math.max(0, MIN_LOADING_MS - (Date.now() - startedAt));
     setTimeout(() => {
+      const root = document.getElementById('app-root');
+      if (root) {
+        // SVG 内: ドキュメント全体を書き換えず、foreignObject の中身だけを差し替える
+        root.innerHTML = html;
+        return;
+      }
       document.open();
       document.write(html);
       document.close();

@@ -31,6 +31,7 @@ public/                     # Production build
 ├── index.html              # Optimized bootstrap
 ├── liquid-glass.js         # Minified UI library (independent)
 ├── single.html             # Self-contained single-file build
+├── single.svg              # Same app embedded via <foreignObject> + <iframe srcdoc>
 ├── favicon.ico
 ├── favicon.png
 ├── img/                    # Service icons
@@ -62,6 +63,33 @@ npm run build:cdn    # 画像を jsDelivr の URL で参照（軽量）
 |---|---|---|
 | Base64（デフォルト） | 約 400 KB | 完全に 1 ファイルで完結。オフラインでも表示可 |
 | CDN（`--cdn`） | 約 160 KB | 画像のみ jsDelivr から取得。要ネット接続 |
+
+同じ内容を SVG に包んだ `public/single.svg` も同時に出力されます。
+
+### single.svg（foreignObject 版）
+
+`single.html` のアプリを `<foreignObject>` の中の `<iframe srcdoc>` に埋め込んだ、1 つの SVG です。
+
+```xml
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <foreignObject x="0" y="0" width="100%" height="100%">
+    <body xmlns="http://www.w3.org/1999/xhtml" class="app">
+      <iframe class="app-frame" srcdoc="&lt;!DOCTYPE html&gt;&#10;&lt;html …"></iframe>
+    </body>
+  </foreignObject>
+</svg>
+```
+
+SVG を単独のドキュメントとして開くと **XML** として解釈されます。`<foreignObject>` の中は
+HTML ではなく XML の要素として扱われるため、`<html>` / `<head>` を直接置くと
+`Opening and ending tag mismatch` になります。そこでアプリ本体は `srcdoc` 属性に
+XML エスケープして格納し、iframe の中で通常の HTML 文書として読み込んでいます。
+
+- JavaScript を一切使わないため、スクリプトの実行に依存しません
+- iframe の中は通常の HTML 文書なので、`localStorage` や画像の data URI がそのまま動きます
+- 改行は `&#10;` で保持しています（XML の属性値正規化で空白に潰れるのを防ぐため）
+
+画像は `single.html` と同じく、すべて埋め込み済みです。
 
 画像は `window.__ASSETS` というグローバル表にまとめ、アプリ側は `__ASSETS['shadow.png']`
 のように参照します。そのため画像データが難読化で肥大化しません。
@@ -158,6 +186,7 @@ node check-links.mjs --dir=some/dir --yes        # 別ディレクトリを検�
 - Liquid Glass は独立した `public/liquid-glass.js` として minify + 難読化
 - メインアプリケーションのインライン JS を minify + 難読化
 - Base64 形式でアプリケーションを出力
+- `single.html` の内容を `<foreignObject>` で包み、`single.svg` として出力
 - `public/` 以下に配布用ファイルを生成
 
 ---
