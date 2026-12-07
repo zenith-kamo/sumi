@@ -110,20 +110,15 @@ button {
   -webkit-user-select: none;
 }
 
+/* 広告は隠さず、切り取らず、そのままの大きさで表示する */
 .ad-slot {
-  display: grid;
-  place-items: center;
   width: 100%;
   max-width: 728px;
-  min-height: 90px;
   margin-top: 1.5rem;
-  overflow: hidden;
 }
 
 @media (max-width: 640px) {
-  .ad-slot {
-    min-height: 100px;
-  }
+  .ad-slot { max-width: 320px; }
 }
 
 .ring {
