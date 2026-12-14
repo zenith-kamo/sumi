@@ -1,21 +1,3 @@
-
-// link/*.txt の URL を検査し、切れているリンク・重複リンクを表示・削除する
-//
-// node check-links.mjs
-//   検査して対話的に削除を選択
-//
-// node check-links.mjs --yes
-//   問題のあるリンクをすべて削除
-//
-// node check-links.mjs --timeout=8000 --concurrency=12
-//   タイムアウト・並列数を指定
-//
-// node check-links.mjs --only=github,blog
-//   github.txt と blog.txt のみ検査
-//
-// node check-links.mjs --dir=links
-//   対象ディレクトリを指定
-
 import {
   readFileSync,
   writeFileSync,
