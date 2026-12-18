@@ -54,7 +54,8 @@
     const embedded = document.getElementById('app-data');
     if (embedded && embedded.textContent.trim()) return decodeApp(embedded.textContent);
 
-    const res = await fetch('./obf/index', { cache: 'no-store' });
+    // ビルド後に中身が入れ替わるので、CDN のキャッシュも確実に外す
+    const res = await fetch('./obf/index?v=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('サーバー応答 ' + res.status);
     return decodeApp(await res.text());
   }
